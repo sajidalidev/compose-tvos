@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- **Modules JetBrains already ships for tvOS are never redirected.** `runtime`,
+  `runtime-saveable`, `annotation-internal:annotation`, `collection-internal:collection`, all
+  `org.jetbrains.androidx.lifecycle` modules, `savedstate`, `savedstate-compose`,
+  `navigation-common`, `navigation-runtime` and `window-core` have real `tvosArm64` and
+  `tvosSimulatorArm64` artifacts on Maven Central, so the fork publishes no twin for them and the
+  plugin keeps them on `org.jetbrains`. This wins over the built-in group coverage,
+  `additionalGroups` and every `versionMappings` key (wildcard or exact); only an explicit
+  `additionalArtifacts` entry for the same module overrides it. Each entry carries the first
+  version verified to ship tvOS leaves (`lifecycle-viewmodel-compose` and
+  `lifecycle-viewmodel-navigation3` from `2.11.0-rc01`; earlier versions advertise tvOS but 404).
+- A fork platform module's dependency on the fork umbrella of one of these modules
+  (`dev.sajidali.compose.runtime:runtime`, `dev.sajidali.androidx.window:window-core`, ...) is
+  now always rewritten to the official coordinate at the same version, without an existence
+  probe. Before, a wildcard `versionMappings` key could reject the rewrite and leave the edge on a
+  fork coordinate that is no longer published.
+- With `verbose = true`, the end-of-build summary adds one line naming the modules left on
+  `org.jetbrains` and why.
+
 ## [1.4.2] - 2026-09-04
 
 ### Fixed

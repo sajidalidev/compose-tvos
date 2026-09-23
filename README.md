@@ -97,12 +97,22 @@ whenever a tvOS Kotlin target requests them:
   `adaptive-navigation3`) and `material3-adaptive-navigation-suite` — published by the fork,
   including `androidx.window:window-core`, which the fork now builds a real tvOS
   Kotlin/Native target for. No extra configuration needed: the same-version convention covers
-  `adaptive`, and `window-core` arrives transitively through the fork's own module metadata.
+  `adaptive`. `window-core` itself resolves to the official `org.jetbrains.androidx.window`
+  artifact, which ships tvOS upstream (see below).
 - `org.jetbrains.androidx.navigation` (including the `navigation-compose` artifact)
 - `org.jetbrains.androidx.lifecycle` (including `lifecycle-viewmodel-compose`)
 - `org.jetbrains.androidx.savedstate` (including `savedstate-compose`)
 - `org.jetbrains.androidx.navigationevent`
 - `org.jetbrains.androidx.navigation3` (including `navigation3-ui`)
+
+Modules JetBrains already publishes for tvOS are never redirected, even inside these groups:
+`runtime` and `runtime-saveable`, `annotation-internal:annotation`,
+`collection-internal:collection`, every `org.jetbrains.androidx.lifecycle` module (for
+`lifecycle-viewmodel-compose` and `lifecycle-viewmodel-navigation3`, from `2.11.0-rc01`),
+`savedstate` and `savedstate-compose`, `navigation-common` and `navigation-runtime`, and
+`window-core`. They resolve to the plain `org.jetbrains` coordinate, the fork publishes no twin,
+and no `versionMappings` key changes that. An explicit `additionalArtifacts` entry for the same
+`group:module` is the only override.
 
 Three third-party groups are redirected by default as well (a consumer's
 own `additionalGroups` can still override them):

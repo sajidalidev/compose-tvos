@@ -71,6 +71,17 @@ does, the plugin leaves it alone: no `dev.sajidali` coordinate is ever introduce
 dependency. This applies both to the metadata-rule injection path and to the separate
 project-level dependency-substitution path.
 
+On top of that runtime check, a fixed list of modules verified to ship real tvOS artifacts
+upstream (`UpstreamTvosModules`: compose `runtime`/`runtime-saveable`, `annotation`,
+`collection`, the lifecycle modules, `savedstate`/`savedstate-compose`,
+`navigation-common`/`navigation-runtime`, `window-core`) is never redirected at all. The check
+runs before version mapping, so no `versionMappings` key, wildcard or exact, can move them onto
+the fork, and a fork platform module's dependency on one of them is always rewritten to the
+official coordinate at the same version, without an existence probe. Each entry has a version
+floor: below it the regular path applies, because some older upstream versions advertise tvOS
+variants whose artifacts were never published. With `verbose = true` the end-of-build summary
+names these modules in one line.
+
 This is what lets the plugin keep working transparently as JetBrains ships more native tvOS
 support upstream over time — a module that gains an official tvOS `klib` simply stops being
 redirected, with no consumer-side change needed.
