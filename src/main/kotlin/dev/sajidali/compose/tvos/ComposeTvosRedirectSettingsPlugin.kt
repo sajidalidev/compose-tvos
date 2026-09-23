@@ -267,9 +267,17 @@ class ComposeTvosRedirectSettingsPlugin : Plugin<Settings> {
             repositoryUrls = repositoryUrls,
             cacheDirPath = cacheDir.absolutePath,
             offline = offline,
-            verbose = verbose,
-            userArtifactOverrides = additionalArtifacts.keys.toSet()
+            verbose = verbose
         )
+
+        if (verbose) {
+            additionalArtifacts.keys.filter { it in UpstreamTvosModules.FIRST_VERSION_WITH_TVOS }.forEach { key ->
+                logger.lifecycle(
+                    "[ComposeTvosRedirect] Ignoring additionalArtifacts entry $key: ${UpstreamTvosModules.REASON} " +
+                        "(from ${UpstreamTvosModules.FIRST_VERSION_WITH_TVOS.getValue(key)})"
+                )
+            }
+        }
 
         settings.dependencyResolutionManagement.components.all(TvosVariantInjectionRule::class.java) {
             it.params(params)

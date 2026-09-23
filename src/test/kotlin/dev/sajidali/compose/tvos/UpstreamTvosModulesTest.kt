@@ -79,17 +79,6 @@ class UpstreamTvosModulesTest {
     }
 
     @Test
-    fun `only an explicit additionalArtifacts entry for the same module opts back in`() {
-        val runtime = "org.jetbrains.compose.runtime:runtime"
-        assertFalse(UpstreamTvosModules.covers("org.jetbrains.compose.runtime", "runtime", "1.12.1", setOf(runtime)))
-        assertFalse(UpstreamTvosModules.covers("org.jetbrains.compose.runtime", "runtime-tvosarm64", "1.12.1", setOf(runtime)))
-        assertTrue(
-            UpstreamTvosModules.covers("org.jetbrains.compose.runtime", "runtime-saveable", "1.12.1", setOf(runtime)),
-            "an override for runtime must not leak onto runtime-saveable"
-        )
-    }
-
-    @Test
     fun `fork umbrella coordinates map back to their official module`() {
         assertEquals(
             "org.jetbrains.compose.runtime" to "runtime",

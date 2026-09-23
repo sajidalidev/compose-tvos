@@ -133,12 +133,7 @@ abstract class TvosVariantInjectionRule @Inject constructor(
         val repositoryUrls: List<String>,
         val cacheDirPath: String,
         val offline: Boolean,
-        val verbose: Boolean,
-        /**
-         * `group:module` keys of the consumer's own `additionalArtifacts`: the only entries
-         * allowed to override [UpstreamTvosModules] (an explicit per-module opt-in).
-         */
-        val userArtifactOverrides: Set<String> = emptySet()
+        val verbose: Boolean
     ) : Serializable
 
     override fun execute(context: ComponentMetadataContext) {
@@ -167,7 +162,7 @@ abstract class TvosVariantInjectionRule @Inject constructor(
         // so the fork publishes no twin and the official variants must be left alone. Checked
         // before version resolution on purpose, so no versionMappings key (wildcard or exact)
         // can pull the module back onto the fork.
-        if (UpstreamTvosModules.covers(group, moduleName, id.version, params.userArtifactOverrides)) {
+        if (UpstreamTvosModules.covers(group, moduleName, id.version)) {
             val sourceModule = "$group:$moduleName:${id.version}"
             TvosDiagnosticsBookkeeping.recordUpstreamTvos(sourceModule)
             if (params.verbose) {
@@ -333,8 +328,7 @@ abstract class TvosVariantInjectionRule @Inject constructor(
             .sortedBy { it.key }
             .joinToString(",") { (k, v) -> "$k=$v" }
         val repos = params.repositoryUrls.joinToString(",")
-        val overrides = params.userArtifactOverrides.sorted().joinToString(",")
-        "${params.targetVersionOverride.orEmpty()}|$mappings|$repos|offline=${params.offline}|overrides=$overrides"
+        "${params.targetVersionOverride.orEmpty()}|$mappings|$repos|offline=${params.offline}"
     }
 
     /**
@@ -418,8 +412,12 @@ abstract class TvosVariantInjectionRule @Inject constructor(
         // (the D7 proof below exists for modules whose official tvOS coverage is not known).
         // Looked up by the fork coordinate itself, so groups outside the redirect coverage
         // (dev.sajidali.androidx.window) are handled too.
+        // Trust assumption: the fork only republishes exact JetBrains versions (no cross-version
+        // mappings), so a fork umbrella at version V stands in for org.jetbrains at the same V,
+        // and at or above the floor that official V is verified to carry real tvOS leaves.
+        // Versions below the floor are not covered and fall through to the probed D7 path.
         UpstreamTvosModules.officialFor(forkGroup, forkName)?.let { (upstreamGroup, upstreamName) ->
-            if (UpstreamTvosModules.covers(upstreamGroup, upstreamName, forkVersion, params.userArtifactOverrides)) {
+            if (UpstreamTvosModules.covers(upstreamGroup, upstreamName, forkVersion)) {
                 return "$upstreamGroup:$upstreamName:$forkVersion"
             }
         }

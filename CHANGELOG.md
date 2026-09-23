@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-09-23
+
 ### Changed
 - **Modules JetBrains already ships for tvOS are never redirected.** `runtime`,
   `runtime-saveable`, `annotation-internal:annotation`, `collection-internal:collection`, all
@@ -11,8 +13,9 @@ All notable changes to this project are documented in this file.
   `navigation-common`, `navigation-runtime` and `window-core` have real `tvosArm64` and
   `tvosSimulatorArm64` artifacts on Maven Central, so the fork publishes no twin for them and the
   plugin keeps them on `org.jetbrains`. This wins over the built-in group coverage,
-  `additionalGroups` and every `versionMappings` key (wildcard or exact); only an explicit
-  `additionalArtifacts` entry for the same module overrides it. Each entry carries the first
+  `additionalGroups`, `additionalArtifacts` and every `versionMappings` key (wildcard or exact),
+  with no exceptions; an `additionalArtifacts` entry naming one of them is ignored (logged once
+  with `verbose = true`). Each entry carries the first
   version verified to ship tvOS leaves (`lifecycle-viewmodel-compose` and
   `lifecycle-viewmodel-navigation3` from `2.11.0-rc01`; earlier versions advertise tvOS but 404).
 - A fork platform module's dependency on the fork umbrella of one of these modules

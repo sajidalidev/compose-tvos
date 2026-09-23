@@ -111,8 +111,8 @@ Modules JetBrains already publishes for tvOS are never redirected, even inside t
 `lifecycle-viewmodel-compose` and `lifecycle-viewmodel-navigation3`, from `2.11.0-rc01`),
 `savedstate` and `savedstate-compose`, `navigation-common` and `navigation-runtime`, and
 `window-core`. They resolve to the plain `org.jetbrains` coordinate, the fork publishes no twin,
-and no `versionMappings` key changes that. An explicit `additionalArtifacts` entry for the same
-`group:module` is the only override.
+and no `versionMappings` or `additionalArtifacts` entry changes that (an `additionalArtifacts`
+entry naming one of them is ignored).
 
 Three third-party groups are redirected by default as well (a consumer's
 own `additionalGroups` can still override them):

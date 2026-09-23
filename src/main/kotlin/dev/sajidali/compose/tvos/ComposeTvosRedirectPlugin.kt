@@ -133,10 +133,11 @@ class ComposeTvosRedirectPlugin : Plugin<Project> {
 
                     // Upstream-tvOS exclusion (see UpstreamTvosModules): never substitute a
                     // module JetBrains already publishes for tvOS, whatever the group coverage or
-                    // versionMappings say. Only an explicit additionalArtifacts entry opts back in.
+                    // versionMappings or additionalArtifacts say.
                     if (TvosArtifactMapping.isTvosArtifact(moduleName) &&
-                        (TvosArtifactMapping.isComposeGroup(groupId) || config.additionalGroups.containsKey(groupId)) &&
-                        UpstreamTvosModules.covers(groupId, moduleName, originalVersion, config.additionalArtifacts.keys)
+                        (TvosArtifactMapping.isComposeGroup(groupId) || config.additionalGroups.containsKey(groupId) ||
+                            artifactMappings.containsKey(artifactKey)) &&
+                        UpstreamTvosModules.covers(groupId, moduleName, originalVersion)
                     ) {
                         val baseModule = moduleName.removeSuffix(TvosTargets.extractTvosSuffix(moduleName).orEmpty())
                         TvosDiagnosticsBookkeeping.recordUpstreamTvos("$groupId:$baseModule:$originalVersion")

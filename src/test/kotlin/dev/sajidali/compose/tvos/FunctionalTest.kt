@@ -948,6 +948,36 @@ class ComposeTvosFunctionalTest {
         assertUpstreamTvosGraph(result)
     }
 
+    @Test
+    fun `an additionalArtifacts entry for an upstream-tvOS module is ignored`(
+        @TempDir projectDir: File
+    ) {
+        // The custom target is published with real tvOS variants, so honoring the entry would
+        // be visible in the graph. It must not be honored: no exceptions for listed modules.
+        writeUpstreamTvosConsumer(
+            projectDir,
+            composeTvosConfig = """
+                manifestUrl.set("")
+                additionalArtifacts.put("org.jetbrains.compose.runtime:runtime", "com.example.custom:runtime")
+            """.trimIndent()
+        )
+
+        val result = runResolve(projectDir, target = "tvosArm64")
+
+        assertUpstreamTvosGraph(result)
+        assertFalse(
+            result.resolvedLines().any { it.contains("com.example.custom") },
+            "the ignored additionalArtifacts target must never enter the graph; got:\n${result.resolvedLines().joinToString("\n")}"
+        )
+        assertTrue(
+            result.output.contains(
+                "[ComposeTvosRedirect] Ignoring additionalArtifacts entry org.jetbrains.compose.runtime:runtime: " +
+                    "JetBrains publishes tvOS artifacts for it upstream"
+            ),
+            "one verbose line must say the entry is ignored and why; got:\n${result.output}"
+        )
+    }
+
     private fun writeUpstreamTvosConsumer(projectDir: File, composeTvosConfig: String) {
         writeConsumerProject(
             projectDir,
@@ -1361,6 +1391,9 @@ class ComposeTvosFunctionalTest {
                     publishUmbrellaWithPlatforms(g, m, v, allTargets)
                 }
                 val forkTvos = listOf(FixtureNativeTarget.TVOS_ARM64, FixtureNativeTarget.TVOS_SIMULATOR_ARM64)
+                // Target of the ignored additionalArtifacts entry: real tvOS variants, so a
+                // (wrongly) honored entry would show up in the graph.
+                publishUmbrellaWithPlatforms("com.example.custom", "runtime", UP_COMPOSE_VERSION, forkTvos)
                 listOf(
                     "org.jetbrains.compose.ui:ui:$UP_COMPOSE_VERSION",
                     "org.jetbrains.compose.foundation:foundation:$UP_COMPOSE_VERSION",

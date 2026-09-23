@@ -75,9 +75,10 @@ On top of that runtime check, a fixed list of modules verified to ship real tvOS
 upstream (`UpstreamTvosModules`: compose `runtime`/`runtime-saveable`, `annotation`,
 `collection`, the lifecycle modules, `savedstate`/`savedstate-compose`,
 `navigation-common`/`navigation-runtime`, `window-core`) is never redirected at all. The check
-runs before version mapping, so no `versionMappings` key, wildcard or exact, can move them onto
-the fork, and a fork platform module's dependency on one of them is always rewritten to the
-official coordinate at the same version, without an existence probe. Each entry has a version
+runs before version mapping, so no `versionMappings` key (wildcard or exact) and no
+`additionalArtifacts` entry can move them onto the fork, and a fork platform module's
+dependency on one of them is always rewritten to the official coordinate at the same version,
+without an existence probe. Each entry has a version
 floor: below it the regular path applies, because some older upstream versions advertise tvOS
 variants whose artifacts were never published. With `verbose = true` the end-of-build summary
 names these modules in one line.

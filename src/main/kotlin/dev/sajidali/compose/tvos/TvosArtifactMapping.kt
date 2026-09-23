@@ -813,9 +813,10 @@ object ComposeModules {
  * Precedence: an entry here wins over the built-in group and artifact coverage
  * ([ComposeModules], [ComposeArtifacts]), over `composeTvos.additionalGroups`, and over every
  * `composeTvos.versionMappings` key, wildcard or exact (a version mapping only chooses the
- * fork version to redirect to, and there is no fork artifact to redirect to). The only
- * override is an explicit per-module `composeTvos.additionalArtifacts` entry for the same
- * `group:module`, which is a deliberate opt-in to a custom target.
+ * fork version to redirect to, and there is no fork artifact to redirect to), and over
+ * `composeTvos.additionalArtifacts`: at or above its floor a listed module is never
+ * redirected, with no exceptions. An `additionalArtifacts` entry naming one is ignored (the
+ * settings plugin logs that once when `verbose` is on).
  *
  * Deliberately NOT listed: `org.jetbrains.androidx.navigationevent:navigationevent-compose`
  * (root `.module` advertises tvOS, leaves 404 through 1.1.0), `navigation-compose`,
@@ -862,18 +863,15 @@ object UpstreamTvosModules {
     /**
      * True when `group:module@version` must be left on the official coordinate. [module] may be
      * an umbrella (`runtime`) or a tvOS platform module (`runtime-tvosarm64`); the tvOS suffix
-     * is stripped before lookup. [userArtifactOverrides] holds the `group:module` keys of the
-     * consumer's own `additionalArtifacts`, the one opt-out (see class KDoc).
+     * is stripped before lookup.
      */
     fun covers(
         group: String,
         module: String,
-        version: String,
-        userArtifactOverrides: Set<String> = emptySet()
+        version: String
     ): Boolean {
         val baseModule = TvosTargets.extractTvosSuffix(module)?.let { module.removeSuffix(it) } ?: module
         val key = "$group:$baseModule"
-        if (key in userArtifactOverrides) return false
         val floor = FIRST_VERSION_WITH_TVOS[key] ?: return false
         if (version.isEmpty()) return false
         return ComposeVersions.compareVersions(version, floor) >= 0
