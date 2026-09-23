@@ -799,6 +799,88 @@ object ComposeModules {
 }
 
 /**
+ * Modules JetBrains already publishes for tvOS on Maven Central, with real `tvosArm64` and
+ * `tvosSimulatorArm64` leaf artifacts (`<module>-tvosarm64` / `<module>-tvossimulatorarm64`
+ * `.module` and `.klib` both present). These are out of scope for the fork: no
+ * `dev.sajidali` twin is published for them and a consumer must resolve the plain
+ * `org.jetbrains` coordinate. Every entry maps `group:module` to the FIRST version from which
+ * every later version on Central was verified to carry both tvOS leaves (checked 2026-09-23,
+ * against every published version at or above the floor). Below the floor the regular
+ * redirect path (official-first check included) still applies, because some older lines
+ * advertise tvOS in the root `.module` while the leaves 404 (e.g.
+ * `lifecycle-viewmodel-compose` up to `2.11.0-beta02`).
+ *
+ * Precedence: an entry here wins over the built-in group and artifact coverage
+ * ([ComposeModules], [ComposeArtifacts]), over `composeTvos.additionalGroups`, and over every
+ * `composeTvos.versionMappings` key, wildcard or exact (a version mapping only chooses the
+ * fork version to redirect to, and there is no fork artifact to redirect to). The only
+ * override is an explicit per-module `composeTvos.additionalArtifacts` entry for the same
+ * `group:module`, which is a deliberate opt-in to a custom target.
+ *
+ * Deliberately NOT listed: `org.jetbrains.androidx.navigationevent:navigationevent-compose`
+ * (root `.module` advertises tvOS, leaves 404 through 1.1.0), `navigation-compose`,
+ * `navigation3-ui`, and every compose ui/foundation/animation/material/material3/adaptive
+ * module (no upstream tvOS at all). `org.jetbrains.compose.runtime:runtime-annotation` is not
+ * listed either: its last published version (1.9.0-alpha03) has dangling tvOS leaves.
+ */
+object UpstreamTvosModules {
+    val FIRST_VERSION_WITH_TVOS: Map<String, String> = mapOf(
+        "org.jetbrains.compose.runtime:runtime" to "1.10.0-alpha01",
+        "org.jetbrains.compose.runtime:runtime-saveable" to "1.10.0-alpha01",
+        "org.jetbrains.compose.annotation-internal:annotation" to "1.10.0-alpha01",
+        "org.jetbrains.compose.collection-internal:collection" to "1.10.0-alpha01",
+        "org.jetbrains.androidx.lifecycle:lifecycle-common" to "2.9.0",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime" to "2.9.0",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose" to "2.9.0",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel" to "2.9.0",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-savedstate" to "2.9.0",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose" to "2.11.0-rc01",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3" to "2.11.0-rc01",
+        "org.jetbrains.androidx.savedstate:savedstate" to "1.3.0",
+        "org.jetbrains.androidx.savedstate:savedstate-compose" to "1.3.0",
+        "org.jetbrains.androidx.navigation:navigation-common" to "2.9.0",
+        "org.jetbrains.androidx.navigation:navigation-runtime" to "2.9.0",
+        "org.jetbrains.androidx.window:window-core" to "1.4.0"
+    )
+
+    private val OFFICIAL_BY_FORK: Map<String, Pair<String, String>> =
+        FIRST_VERSION_WITH_TVOS.keys.associate { key ->
+            val (group, module) = key.split(":")
+            "${TvosArtifactMapping.mapGroupId(group)}:$module" to (group to module)
+        }
+
+    /**
+     * The official `group to module` a fork umbrella coordinate (`dev.sajidali.compose.runtime`,
+     * `runtime`) stands in for, when it is a module listed here; `null` otherwise.
+     */
+    fun officialFor(forkGroup: String, forkModule: String): Pair<String, String>? =
+        OFFICIAL_BY_FORK["$forkGroup:$forkModule"]
+
+    /** One-line reason used by verbose logs and the end-of-build summary. */
+    const val REASON = "JetBrains publishes tvOS artifacts for it upstream"
+
+    /**
+     * True when `group:module@version` must be left on the official coordinate. [module] may be
+     * an umbrella (`runtime`) or a tvOS platform module (`runtime-tvosarm64`); the tvOS suffix
+     * is stripped before lookup. [userArtifactOverrides] holds the `group:module` keys of the
+     * consumer's own `additionalArtifacts`, the one opt-out (see class KDoc).
+     */
+    fun covers(
+        group: String,
+        module: String,
+        version: String,
+        userArtifactOverrides: Set<String> = emptySet()
+    ): Boolean {
+        val baseModule = TvosTargets.extractTvosSuffix(module)?.let { module.removeSuffix(it) } ?: module
+        val key = "$group:$baseModule"
+        if (key in userArtifactOverrides) return false
+        val floor = FIRST_VERSION_WITH_TVOS[key] ?: return false
+        if (version.isEmpty()) return false
+        return ComposeVersions.compareVersions(version, floor) >= 0
+    }
+}
+
+/**
  * Specific artifact mappings for non-standard module names.
  *
  * Every group referenced by an entry below (`androidx.navigation`, `androidx.lifecycle`,

@@ -86,7 +86,12 @@ data class DiagnosticsSnapshot(
     val injections: List<InjectionRecord>,
     val emptyDiscoveries: List<EmptyDiscoveryRecord>,
     val skippedAlreadySupported: List<SkippedAlreadySupportedRecord> = emptyList(),
-    val unmappedForkEdges: List<UnmappedForkEdgeRecord> = emptyList()
+    val unmappedForkEdges: List<UnmappedForkEdgeRecord> = emptyList(),
+    /**
+     * `group:module:version` coordinates left on `org.jetbrains` because
+     * [UpstreamTvosModules] lists them (JetBrains publishes tvOS for them upstream).
+     */
+    val upstreamTvosModules: List<String> = emptyList()
 )
 
 /**
@@ -128,7 +133,12 @@ abstract class TvosVariantInjectionRule @Inject constructor(
         val repositoryUrls: List<String>,
         val cacheDirPath: String,
         val offline: Boolean,
-        val verbose: Boolean
+        val verbose: Boolean,
+        /**
+         * `group:module` keys of the consumer's own `additionalArtifacts`: the only entries
+         * allowed to override [UpstreamTvosModules] (an explicit per-module opt-in).
+         */
+        val userArtifactOverrides: Set<String> = emptySet()
     ) : Serializable
 
     override fun execute(context: ComponentMetadataContext) {
@@ -152,6 +162,19 @@ abstract class TvosVariantInjectionRule @Inject constructor(
         }
 
         if (!TvosArtifactMapping.isUmbrellaModule(moduleName)) return
+
+        // Upstream-tvOS exclusion: JetBrains already publishes real tvOS leaves for this module,
+        // so the fork publishes no twin and the official variants must be left alone. Checked
+        // before version resolution on purpose, so no versionMappings key (wildcard or exact)
+        // can pull the module back onto the fork.
+        if (UpstreamTvosModules.covers(group, moduleName, id.version, params.userArtifactOverrides)) {
+            val sourceModule = "$group:$moduleName:${id.version}"
+            TvosDiagnosticsBookkeeping.recordUpstreamTvos(sourceModule)
+            if (params.verbose) {
+                logger.lifecycle("[ComposeTvosRedirect] Not redirecting $sourceModule: ${UpstreamTvosModules.REASON}")
+            }
+            return
+        }
 
         val version = ComposeVersions.resolveVersion(
             group, moduleName, id.version, params.versionMappings, params.targetVersionOverride
@@ -310,7 +333,8 @@ abstract class TvosVariantInjectionRule @Inject constructor(
             .sortedBy { it.key }
             .joinToString(",") { (k, v) -> "$k=$v" }
         val repos = params.repositoryUrls.joinToString(",")
-        "${params.targetVersionOverride.orEmpty()}|$mappings|$repos|offline=${params.offline}"
+        val overrides = params.userArtifactOverrides.sorted().joinToString(",")
+        "${params.targetVersionOverride.orEmpty()}|$mappings|$repos|offline=${params.offline}|overrides=$overrides"
     }
 
     /**
@@ -385,12 +409,22 @@ abstract class TvosVariantInjectionRule @Inject constructor(
         forkModule: String
     ): String? {
         if (TvosTargets.matchesTvosSuffix(forkName)) return null
-        val (officialGroup, officialName) = officialArtifactByForkArtifact["$forkGroup:$forkName"]
-            ?: ((officialGroupByForkGroup[forkGroup] ?: return null) to forkName)
         val forkVersion = versionConstraint.requiredVersion
             .ifEmpty { versionConstraint.strictVersion }
             .ifEmpty { versionConstraint.preferredVersion }
             .ifEmpty { return null }
+        // Upstream-tvOS exclusion: the fork does not publish a twin of this module, so the edge
+        // always goes to the official coordinate at the same version, with no existence probe
+        // (the D7 proof below exists for modules whose official tvOS coverage is not known).
+        // Looked up by the fork coordinate itself, so groups outside the redirect coverage
+        // (dev.sajidali.androidx.window) are handled too.
+        UpstreamTvosModules.officialFor(forkGroup, forkName)?.let { (upstreamGroup, upstreamName) ->
+            if (UpstreamTvosModules.covers(upstreamGroup, upstreamName, forkVersion, params.userArtifactOverrides)) {
+                return "$upstreamGroup:$upstreamName:$forkVersion"
+            }
+        }
+        val (officialGroup, officialName) = officialArtifactByForkArtifact["$forkGroup:$forkName"]
+            ?: ((officialGroupByForkGroup[forkGroup] ?: return null) to forkName)
         val edgeKey = "$forkGroup:$forkName:$forkVersion"
         val key = "$paramsFingerprint::$edgeKey"
         val decision = officialCoordinateCache.getOrPut(key) {

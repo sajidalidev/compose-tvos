@@ -267,7 +267,8 @@ class ComposeTvosRedirectSettingsPlugin : Plugin<Settings> {
             repositoryUrls = repositoryUrls,
             cacheDirPath = cacheDir.absolutePath,
             offline = offline,
-            verbose = verbose
+            verbose = verbose,
+            userArtifactOverrides = additionalArtifacts.keys.toSet()
         )
 
         settings.dependencyResolutionManagement.components.all(TvosVariantInjectionRule::class.java) {

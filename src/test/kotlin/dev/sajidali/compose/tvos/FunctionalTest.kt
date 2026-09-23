@@ -546,14 +546,15 @@ class ComposeTvosFunctionalTest {
         @TempDir projectDir: File
     ) {
         // Mirrors the confirmed-live defect (task-10-report.md, section 4): an official
-        // JetBrains umbrella (here, the fixture standing in for org.jetbrains.compose.runtime)
+        // JetBrains umbrella (here, a fixture shaped like org.jetbrains.compose.runtime, published under a group
+        // that UpstreamTvosModules does not list, so the official-first path is exercised)
         // ALREADY ships a real tvosArm64 variant, and the fork ALSO publishes one at the same
         // coordinate/target. Before the Task 10b fix, TvosVariantInjectionRule injected the
         // fork's variant unconditionally, producing an unresolvable Gradle variant-ambiguity
         // error for this exact resolution (captured red in task-10b-report.md: `runResolve`
         // itself failed with `UnexpectedBuildFailure` / "cannot choose between ...
         // tvosArm64ApiElements-published / -published-injected").
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime:$RUNTIME_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core:$RUNTIME_VERSION")
 
         // The build succeeding at all (rather than GradleRunner throwing
         // UnexpectedBuildFailure, as it did before the fix) IS the primary assertion here.
@@ -561,7 +562,7 @@ class ComposeTvosFunctionalTest {
 
         val resolved = result.resolvedLines()
         val artifacts = result.artifactLines()
-        val umbrella = resolved.single { it.contains("org.jetbrains.compose.runtime:runtime:$RUNTIME_VERSION ") }
+        val umbrella = resolved.single { it.contains("org.jetbrains.compose.animation:animation-core:$RUNTIME_VERSION ") }
         assertFalse(
             umbrella.contains("-injected"),
             "the official umbrella must resolve through its own (non-injected) variant now that " +
@@ -578,26 +579,26 @@ class ComposeTvosFunctionalTest {
         // even though the injection-rule fix alone had already made the umbrella resolve
         // correctly.
         assertTrue(
-            resolved.any { it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_VERSION") },
+            resolved.any { it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_VERSION") },
             "graph must resolve through the OFFICIAL runtime-tvosarm64 platform module; got:\n${resolved.joinToString("\n")}"
         )
         assertTrue(
             artifacts.any {
-                it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_VERSION") &&
-                    it.contains("runtime-tvosarm64-$RUNTIME_VERSION.klib")
+                it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_VERSION") &&
+                    it.contains("animation-core-tvosarm64-$RUNTIME_VERSION.klib")
             },
             "artifacts must come from the OFFICIAL platform module; got:\n${artifacts.joinToString("\n")}"
         )
         (resolved + artifacts).forEach { line ->
             assertFalse(
-                line.contains("dev.sajidali.compose.runtime"),
+                line.contains("dev.sajidali.compose.animation"),
                 "no dev.sajidali runtime node may appear once the official artifact already " +
                     "supports this target: $line"
             )
         }
         assertTrue(
             result.output.contains("Skipping 3 tvOS variant(s) already supported by the official artifact") &&
-                result.output.contains("org.jetbrains.compose.runtime:runtime:$RUNTIME_VERSION"),
+                result.output.contains("org.jetbrains.compose.animation:animation-core:$RUNTIME_VERSION"),
             "verbose output must record the already-supported skip for this module (api/metadata/" +
                 "sources variants, all for tvos_arm64); got:\n${result.output}"
         )
@@ -613,14 +614,14 @@ class ComposeTvosFunctionalTest {
     ) {
         writeConsumerProject(
             projectDir,
-            dependency = "org.jetbrains.compose.runtime:runtime:$RUNTIME_VERSION",
+            dependency = "org.jetbrains.compose.animation:animation-core:$RUNTIME_VERSION",
             extraDependencies = listOf("org.jetbrains.compose.ui:ui:$COMPOSE_VERSION")
         )
 
         val result = runResolve(projectDir, target = "tvosArm64")
 
         val resolved = result.resolvedLines()
-        val runtimeUmbrella = resolved.single { it.contains("org.jetbrains.compose.runtime:runtime:$RUNTIME_VERSION ") }
+        val runtimeUmbrella = resolved.single { it.contains("org.jetbrains.compose.animation:animation-core:$RUNTIME_VERSION ") }
         assertFalse(
             runtimeUmbrella.contains("-injected"),
             "runtime must not receive an injected variant once already officially covered; got: $runtimeUmbrella"
@@ -639,11 +640,11 @@ class ComposeTvosFunctionalTest {
             "ui must still resolve through the fork platform module; got:\n${resolved.joinToString("\n")}"
         )
         assertTrue(
-            resolved.any { it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_VERSION") },
+            resolved.any { it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_VERSION") },
             "runtime must resolve through the OFFICIAL platform module; got:\n${resolved.joinToString("\n")}"
         )
         assertFalse(
-            resolved.any { it.contains("dev.sajidali.compose.runtime") },
+            resolved.any { it.contains("dev.sajidali.compose.animation") },
             "no dev.sajidali runtime node may appear in this mixed graph; got:\n${resolved.joinToString("\n")}"
         )
         assertFalse(
@@ -661,18 +662,18 @@ class ComposeTvosFunctionalTest {
         // tvOS-suffixed platform module coordinate outright must still resolve to the OFFICIAL
         // artifact once it's known to already support that target, not be unconditionally
         // hijacked to the fork the way `ui-tvosarm64` legitimately is in the sibling test below.
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_VERSION")
 
         val result = runResolve(projectDir, target = "tvosArm64")
 
         val resolved = result.resolvedLines()
         assertTrue(
-            resolved.any { it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_VERSION") },
+            resolved.any { it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_VERSION") },
             "a direct dependency on an officially-supported tvOS-suffixed module must resolve to " +
                 "the OFFICIAL coordinate, unsubstituted; got:\n${resolved.joinToString("\n")}"
         )
         assertFalse(
-            resolved.any { it.contains("dev.sajidali.compose.runtime") },
+            resolved.any { it.contains("dev.sajidali.compose.animation") },
             "the fork coordinate must never appear once the official artifact already covers " +
                 "this target; got:\n${resolved.joinToString("\n")}"
         )
@@ -701,33 +702,33 @@ class ComposeTvosFunctionalTest {
         // official platform module fine, with or without this plugin's help. This is the
         // red-first regression case for that fix (confirmed failing against pre-fix code, see
         // task-10e-report.md).
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime:$RUNTIME_NO_FORK_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core:$RUNTIME_NO_FORK_VERSION")
 
         val result = runResolve(projectDir, target = "tvosArm64")
 
         val resolved = result.resolvedLines()
         val artifacts = result.artifactLines()
         assertTrue(
-            resolved.any { it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_NO_FORK_VERSION") },
+            resolved.any { it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_NO_FORK_VERSION") },
             "must resolve through the OFFICIAL runtime-tvosarm64 platform module; got:\n${resolved.joinToString("\n")}"
         )
         assertTrue(
             artifacts.any {
-                it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64:$RUNTIME_NO_FORK_VERSION") &&
-                    it.contains("runtime-tvosarm64-$RUNTIME_NO_FORK_VERSION.klib")
+                it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64:$RUNTIME_NO_FORK_VERSION") &&
+                    it.contains("animation-core-tvosarm64-$RUNTIME_NO_FORK_VERSION.klib")
             },
             "artifacts must come from the OFFICIAL platform module; got:\n${artifacts.joinToString("\n")}"
         )
         (resolved + artifacts).forEach { line ->
             assertFalse(
-                line.contains("dev.sajidali.compose.runtime"),
+                line.contains("dev.sajidali.compose.animation"),
                 "no dev.sajidali runtime node may appear -- the fork published nothing here: $line"
             )
         }
         // Rule-side evidence (Task 10e item 1): the empty-fork-discovery branch recorded a
         // skip, not a genuine gap, and said so under verbose.
         assertTrue(
-            result.output.contains("Fork discovery found nothing for org.jetbrains.compose.runtime:runtime:$RUNTIME_NO_FORK_VERSION") &&
+            result.output.contains("Fork discovery found nothing for org.jetbrains.compose.animation:animation-core:$RUNTIME_NO_FORK_VERSION") &&
                 result.output.contains("no injection needed"),
             "verbose output must record the rule-side official-first skip for this module; got:\n${result.output}"
         )
@@ -751,32 +752,32 @@ class ComposeTvosFunctionalTest {
         // the same coordinate. Before the Task 11 fix, the official-first mechanism trusted
         // the dangling advertisement at face value and skipped injection, so resolution failed
         // on the phantom org.jetbrains coordinate exactly like the real tivitime failure.
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime:$DANGLING_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core:$DANGLING_VERSION")
 
         val result = runResolve(projectDir, target = "tvosArm64")
 
         val resolved = result.resolvedLines()
         val artifacts = result.artifactLines()
-        val umbrella = resolved.single { it.contains("org.jetbrains.compose.runtime:runtime:$DANGLING_VERSION ") }
+        val umbrella = resolved.single { it.contains("org.jetbrains.compose.animation:animation-core:$DANGLING_VERSION ") }
         assertContains(
             umbrella, "-injected",
             message = "umbrella must resolve through an injected variant once the official " +
                 "advertisement's target is confirmed dangling; got: $umbrella"
         )
         assertTrue(
-            resolved.any { it.contains("dev.sajidali.compose.runtime:runtime-tvosarm64:$DANGLING_VERSION") },
+            resolved.any { it.contains("dev.sajidali.compose.animation:animation-core-tvosarm64:$DANGLING_VERSION") },
             "graph must resolve through the fork platform module once the official target is " +
                 "confirmed dangling; got:\n${resolved.joinToString("\n")}"
         )
         assertTrue(
             artifacts.any {
-                it.contains("dev.sajidali.compose.runtime:runtime-tvosarm64:$DANGLING_VERSION") &&
-                    it.contains("runtime-tvosarm64-$DANGLING_VERSION.klib")
+                it.contains("dev.sajidali.compose.animation:animation-core-tvosarm64:$DANGLING_VERSION") &&
+                    it.contains("animation-core-tvosarm64-$DANGLING_VERSION.klib")
             },
             "artifacts must come from the fork platform module; got:\n${artifacts.joinToString("\n")}"
         )
         assertFalse(
-            (resolved + artifacts).any { it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64") },
+            (resolved + artifacts).any { it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64") },
             "the dangling official platform module coordinate must never appear in a successful " +
                 "resolution; got:\n${(resolved + artifacts).joinToString("\n")}"
         )
@@ -794,18 +795,18 @@ class ComposeTvosFunctionalTest {
         // tvOS-suffixed platform module coordinate directly must be substituted to the fork
         // once its official available-at target is confirmed dangling, mirroring the
         // "officially-supported" test's opposite (non-dangling) case elsewhere in this class.
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime-tvosarm64:$DANGLING_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core-tvosarm64:$DANGLING_VERSION")
 
         val result = runResolve(projectDir, target = "tvosArm64")
 
         val resolved = result.resolvedLines()
         assertTrue(
-            resolved.any { it.contains("dev.sajidali.compose.runtime:runtime-tvosarm64:$DANGLING_VERSION") },
+            resolved.any { it.contains("dev.sajidali.compose.animation:animation-core-tvosarm64:$DANGLING_VERSION") },
             "a direct dependency on a tvOS-suffixed coordinate whose official target is " +
                 "confirmed dangling must be substituted to the fork; got:\n${resolved.joinToString("\n")}"
         )
         assertFalse(
-            resolved.any { it.contains("org.jetbrains.compose.runtime:runtime-tvosarm64") },
+            resolved.any { it.contains("org.jetbrains.compose.animation:animation-core-tvosarm64") },
             "the original org.jetbrains coordinate must no longer appear once substituted; got:\n${resolved.joinToString("\n")}"
         )
     }
@@ -827,13 +828,13 @@ class ComposeTvosFunctionalTest {
         // own tvosArm64 variant was de-tuned into unselectability with nothing to replace it, so
         // Gradle could not select ANY variant of the umbrella at all and failed one level higher
         // up, with `VariantSelectionByAttributesException: No matching variant of
-        // org.jetbrains.compose.runtime:runtime:... was found` -- never even reaching the
+        // org.jetbrains.compose.animation:animation-core:... was found` -- never even reaching the
         // available-at edge, so the substitution-side redirect to the fork's tvosArm64 module
         // never fired either. With this fix, the original (unpoisoned) official variant stays
         // selectable, its available-at edge is walked and substituted to the fork coordinate as
         // usual, and resolution instead fails on a plain missing-module 404 for the FORK's
         // `runtime-tvosarm64` coordinate -- recognizable, not ambiguity-shaped.
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime:$DANGLING_NO_FORK_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core:$DANGLING_NO_FORK_VERSION")
 
         val result = GradleRunner.create()
             .withProjectDir(projectDir)
@@ -842,14 +843,14 @@ class ComposeTvosFunctionalTest {
             .buildAndFail()
 
         assertTrue(
-            result.output.contains("UNRESOLVED: dev.sajidali.compose.runtime:runtime-tvosarm64:$DANGLING_NO_FORK_VERSION"),
+            result.output.contains("UNRESOLVED: dev.sajidali.compose.animation:animation-core-tvosarm64:$DANGLING_NO_FORK_VERSION"),
             "an unreplaced dangling variant must stay selectable so its available-at edge is " +
                 "still substituted and fails on a plain missing-fork-module 404, not an " +
                 "unhelpful variant-selection failure one level higher up on the whole umbrella; " +
                 "got:\n${result.output}"
         )
         assertFalse(
-            result.output.contains("UNRESOLVED: org.jetbrains.compose.runtime:runtime:$DANGLING_NO_FORK_VERSION:"),
+            result.output.contains("UNRESOLVED: org.jetbrains.compose.animation:animation-core:$DANGLING_NO_FORK_VERSION:"),
             "the umbrella itself must remain resolvable -- poisoning must not make every one of " +
                 "its variants unselectable when there is no injected replacement to leave " +
                 "behind as the sole candidate; got:\n${result.output}"
@@ -857,8 +858,8 @@ class ComposeTvosFunctionalTest {
         assertTrue(
             result.output.contains("[ComposeTvos] WARNING") &&
                 result.output.contains(
-                    "org.jetbrains.compose.runtime:runtime:$DANGLING_NO_FORK_VERSION -> " +
-                        "dev.sajidali.compose.runtime:runtime:$DANGLING_NO_FORK_VERSION"
+                    "org.jetbrains.compose.animation:animation-core:$DANGLING_NO_FORK_VERSION -> " +
+                        "dev.sajidali.compose.animation:animation-core:$DANGLING_NO_FORK_VERSION"
                 ),
             "diagnostics must still record this as a genuine empty-discovery WARN, exactly as " +
                 "before this fix; got:\n${result.output}"
@@ -883,13 +884,13 @@ class ComposeTvosFunctionalTest {
         // injects/poisons -- so no ambiguity is expected on this path. This test pins that:
         // reusing DANGLING_VERSION (poisoned original + injected fork replacement both present
         // in the umbrella's metadata) must still resolve cleanly through this independent path.
-        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.runtime:runtime:$DANGLING_VERSION")
+        writeConsumerProject(projectDir, dependency = "org.jetbrains.compose.animation:animation-core:$DANGLING_VERSION")
 
         val result = runResolve(projectDir, target = "metadataAppleMainCompileClasspath")
 
         val resolved = result.resolvedLines()
         assertTrue(
-            resolved.any { it.contains("org.jetbrains.compose.runtime:runtime:$DANGLING_VERSION") },
+            resolved.any { it.contains("org.jetbrains.compose.animation:animation-core:$DANGLING_VERSION") },
             "the shared appleMain metadata graph must still resolve the umbrella cleanly, with " +
                 "no variant ambiguity from the poisoned/injected native-target-specific " +
                 "variants; got:\n${resolved.joinToString("\n")}"
@@ -897,6 +898,97 @@ class ComposeTvosFunctionalTest {
     }
 
     // -- consumer project scaffolding ----------------------------------------------------
+
+    // -- Upstream-tvOS exclusion (UpstreamTvosModules) -------------------------------------
+
+    @Test
+    fun `modules JetBrains ships for tvOS stay on org_jetbrains while ui, foundation and navigation-compose are redirected`(
+        @TempDir projectDir: File
+    ) {
+        writeUpstreamTvosConsumer(projectDir, composeTvosConfig = """manifestUrl.set("")""")
+
+        val result = runResolve(projectDir, target = "tvosArm64")
+
+        assertUpstreamTvosGraph(result)
+        assertTrue(
+            result.output.lineSequence().any {
+                it.startsWith("[ComposeTvos] Not redirected, JetBrains publishes tvOS artifacts for it upstream") &&
+                    it.contains("org.jetbrains.compose.runtime:runtime") &&
+                    it.contains("org.jetbrains.androidx.savedstate:savedstate-compose") &&
+                    // window-core's group is outside the default redirect coverage, so it was
+                    // never a redirect candidate and is not listed.
+                    !it.contains("window-core")
+            },
+            "the verbose end-of-build summary must say, in one line, why these modules were left alone; got:\n${result.output}"
+        )
+    }
+
+    @Test
+    fun `a wildcard versionMappings key cannot pull an upstream-tvOS module onto the fork`(
+        @TempDir projectDir: File
+    ) {
+        // "org.jetbrains.androidx.*:*" also matches lifecycle and savedstate. Before the
+        // exclusion list existed, the fork platform module's edges onto
+        // dev.sajidali.androidx.lifecycle / savedstate failed the inverse-mapping check (the
+        // mapping sends their version elsewhere), stayed on the fork group, and did not resolve,
+        // because the fork publishes no twin of those modules. The exact per-module key for
+        // runtime must not win over the exclusion either.
+        writeUpstreamTvosConsumer(
+            projectDir,
+            composeTvosConfig = """
+                manifestUrl.set("")
+                versionMappings.put("org.jetbrains.androidx.*:*", "$UP_NAV_VERSION")
+                versionMappings.put("org.jetbrains.compose.*:*", "$UP_COMPOSE_VERSION")
+                versionMappings.put("org.jetbrains.compose.runtime:runtime:*", "$UNMAPPED_VERSION")
+            """.trimIndent()
+        )
+
+        val result = runResolve(projectDir, target = "tvosArm64")
+
+        assertUpstreamTvosGraph(result)
+    }
+
+    private fun writeUpstreamTvosConsumer(projectDir: File, composeTvosConfig: String) {
+        writeConsumerProject(
+            projectDir,
+            dependency = "org.jetbrains.compose.ui:ui:$UP_COMPOSE_VERSION",
+            composeTvosConfig = composeTvosConfig,
+            extraDependencies = listOf(
+                "org.jetbrains.compose.foundation:foundation:$UP_COMPOSE_VERSION",
+                "org.jetbrains.androidx.navigation:navigation-compose:$UP_NAV_VERSION"
+            ) + UPSTREAM_TVOS_COORDINATES
+        )
+    }
+
+    private fun assertUpstreamTvosGraph(result: BuildResult) {
+        val resolved = result.resolvedLines()
+        val graph = resolved.joinToString("\n")
+        listOf(
+            "org.jetbrains.compose.ui:ui:$UP_COMPOSE_VERSION" to "dev.sajidali.compose.ui:ui-tvosarm64:$UP_COMPOSE_VERSION",
+            "org.jetbrains.compose.foundation:foundation:$UP_COMPOSE_VERSION" to
+                "dev.sajidali.compose.foundation:foundation-tvosarm64:$UP_COMPOSE_VERSION",
+            "org.jetbrains.androidx.navigation:navigation-compose:$UP_NAV_VERSION" to
+                "dev.sajidali.androidx.navigation:navigation-compose-tvosarm64:$UP_NAV_VERSION"
+        ).forEach { (official, forkPlatform) ->
+            val umbrella = resolved.single { it.contains("$official ") }
+            assertContains(umbrella, "-injected", message = "$official must still be redirected: $umbrella")
+            assertTrue(resolved.any { it.contains(forkPlatform) }, "graph must contain $forkPlatform; got:\n$graph")
+        }
+        UPSTREAM_TVOS_COORDINATES.forEach { coordinate ->
+            val (group, module, version) = coordinate.split(":")
+            val umbrella = resolved.single { it.contains("$coordinate ") }
+            assertFalse(umbrella.contains("-injected"), "$coordinate must not receive an injected variant: $umbrella")
+            assertTrue(
+                resolved.any { it.contains("$group:$module-tvosarm64:$version") },
+                "$coordinate must resolve through its own official tvOS platform module; got:\n$graph"
+            )
+            val forkGroup = group.replace("org.jetbrains", "dev.sajidali")
+            assertFalse(
+                resolved.any { it.contains("$forkGroup:$module:") || it.contains("$forkGroup:$module-") },
+                "no dev.sajidali node may appear for $coordinate; got:\n$graph"
+            )
+        }
+    }
 
     private fun writeConsumerProject(
         projectDir: File,
@@ -1030,6 +1122,27 @@ class ComposeTvosFunctionalTest {
         private const val KOTLIN_VERSION = "2.0.21"
         private const val COMPOSE_VERSION = "1.11.0"
 
+        // Upstream-tvOS exclusion scenario. Synthetic versions (above every
+        // UpstreamTvosModules floor) so the plugin's coordinate-keyed disk caches never mix
+        // these fixtures with the real Central artifacts other test classes resolve.
+        private const val UP_COMPOSE_VERSION = "1.12.1-uptvos"
+        private const val UP_NAV_VERSION = "2.10.0-uptvos"
+        private const val UP_LIFECYCLE_VERSION = "2.11.0-uptvos"
+        private const val UP_SAVEDSTATE_VERSION = "1.4.0-uptvos"
+        private const val UP_WINDOW_VERSION = "1.5.1-uptvos"
+
+        /** Official modules with real tvOS leaves and, per the rule, no fork twin. */
+        private val UPSTREAM_TVOS_COORDINATES = listOf(
+            "org.jetbrains.compose.runtime:runtime:$UP_COMPOSE_VERSION",
+            "org.jetbrains.compose.runtime:runtime-saveable:$UP_COMPOSE_VERSION",
+            "org.jetbrains.androidx.navigation:navigation-common:$UP_NAV_VERSION",
+            "org.jetbrains.androidx.navigation:navigation-runtime:$UP_NAV_VERSION",
+            "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel:$UP_LIFECYCLE_VERSION",
+            "org.jetbrains.androidx.savedstate:savedstate:$UP_SAVEDSTATE_VERSION",
+            "org.jetbrains.androidx.savedstate:savedstate-compose:$UP_SAVEDSTATE_VERSION",
+            "org.jetbrains.androidx.window:window-core:$UP_WINDOW_VERSION"
+        )
+
         /** A version with no fixture fork published at it — only reachable via mapping. */
         private const val UNMAPPED_VERSION = "9.9.9"
 
@@ -1044,7 +1157,7 @@ class ComposeTvosFunctionalTest {
         /**
          * Task 10b (Phase 4 blocker fix): a version at which the OFFICIAL umbrella already
          * ships a genuine tvosArm64 variant (mirroring the confirmed-live
-         * `org.jetbrains.compose.runtime:runtime:1.12.0-beta01` shape) -- distinct from
+         * `org.jetbrains.compose.animation:animation-core:1.12.0-beta01` shape) -- distinct from
          * [COMPOSE_VERSION] so it can't be confused with the "official has no tvOS" fixtures
          * the other 71 tests pin.
          */
@@ -1053,7 +1166,7 @@ class ComposeTvosFunctionalTest {
         /**
          * Task 10e: a version at which the OFFICIAL umbrella already ships a genuine tvosArm64
          * variant, like [RUNTIME_VERSION] -- but, unlike [RUNTIME_VERSION], the fork publishes
-         * NOTHING at all here (no `dev.sajidali.compose.runtime:runtime` counterpart is
+         * NOTHING at all here (no `dev.sajidali.compose.animation:animation-core` counterpart is
          * published at this version below), reproducing the real "genuine fork gap, but the
          * official artifact already covers it" shape from task-10d-report.md's residual-19
          * analysis -- distinct from [RUNTIME_VERSION]'s "fork ALSO publishes it" shape, which
@@ -1082,7 +1195,7 @@ class ComposeTvosFunctionalTest {
         /**
          * Finding 2 (review of task-20-report.md): like [DANGLING_VERSION] -- the official
          * umbrella's tvosArm64 `available-at` redirect is dangling -- but, unlike
-         * [DANGLING_VERSION], deliberately publishes NO `dev.sajidali.compose.runtime:runtime`
+         * [DANGLING_VERSION], deliberately publishes NO `dev.sajidali.compose.animation:animation-core`
          * twin at all, mirroring [RUNTIME_NO_FORK_VERSION]'s "fork publishes nothing" shape for
          * the dangling case instead of the genuinely-supported one. Pins that a dangling target
          * with no fork replacement is never poisoned into an unhelpful ambiguity-shaped failure.
@@ -1199,49 +1312,91 @@ class ComposeTvosFunctionalTest {
                     listOf(FixtureNativeTarget.IOS_ARM64)
                 )
                 // Task 10b: official umbrella that ALREADY ships a real tvosArm64 variant
-                // (mirrors the confirmed-live org.jetbrains.compose.runtime:runtime shape) --
+                // (mirrors the confirmed-live org.jetbrains.compose.animation:animation-core shape) --
                 // the pre-fix ambiguity reproduction. Its own `runtime-tvosarm64` platform
                 // module is published by this same call (available-at target).
                 publishUmbrellaWithPlatforms(
-                    "org.jetbrains.compose.runtime", "runtime", RUNTIME_VERSION,
+                    "org.jetbrains.compose.animation", "animation-core", RUNTIME_VERSION,
                     listOf(FixtureNativeTarget.TVOS_ARM64)
                 )
                 // Fork umbrella + platform module ALSO published at the same target -- the
                 // exact collision TvosVariantInjectionRule must now skip rather than inject.
                 publishUmbrellaWithPlatforms(
-                    "dev.sajidali.compose.runtime", "runtime", RUNTIME_VERSION,
+                    "dev.sajidali.compose.animation", "animation-core", RUNTIME_VERSION,
                     listOf(FixtureNativeTarget.TVOS_ARM64)
                 )
                 // Task 10e: official umbrella that ALSO already ships a real tvosArm64 variant
-                // -- but, deliberately, NO "dev.sajidali.compose.runtime:runtime" counterpart is
+                // -- but, deliberately, NO "dev.sajidali.compose.animation:animation-core" counterpart is
                 // published at RUNTIME_NO_FORK_VERSION at all (contrast with RUNTIME_VERSION
                 // just above, which publishes both). Reproduces the empty-fork-discovery,
                 // official-already-covers-it shape.
                 publishUmbrellaWithPlatforms(
-                    "org.jetbrains.compose.runtime", "runtime", RUNTIME_NO_FORK_VERSION,
+                    "org.jetbrains.compose.animation", "animation-core", RUNTIME_NO_FORK_VERSION,
                     listOf(FixtureNativeTarget.TVOS_ARM64)
                 )
                 // Task 11: official umbrella that ADVERTISES a tvosArm64 available-at variant,
                 // but the target platform module it redirects to is never actually published
                 // anywhere -- dangling metadata. Deliberately uses publishUmbrellaWithDanglingPlatforms
-                // (not publishUmbrellaWithPlatforms) so no "runtime-tvosarm64" module exists at
-                // DANGLING_VERSION under org.jetbrains.compose.runtime.
+                // (not publishUmbrellaWithPlatforms) so no "animation-core-tvosarm64" module exists at
+                // DANGLING_VERSION under org.jetbrains.compose.animation.
                 publishUmbrellaWithDanglingPlatforms(
-                    "org.jetbrains.compose.runtime", "runtime", DANGLING_VERSION,
+                    "org.jetbrains.compose.animation", "animation-core", DANGLING_VERSION,
                     listOf(FixtureNativeTarget.TVOS_ARM64)
                 )
                 // Fork twin: a genuine, fully-working umbrella + platform module at the same
                 // version -- this is what resolution must fall through to once the official
                 // advertisement above is confirmed dangling.
                 publishUmbrellaWithPlatforms(
-                    "dev.sajidali.compose.runtime", "runtime", DANGLING_VERSION,
+                    "dev.sajidali.compose.animation", "animation-core", DANGLING_VERSION,
                     listOf(FixtureNativeTarget.TVOS_ARM64)
+                )
+                // Upstream-tvOS exclusion scenario: official modules with real tvOS leaves and
+                // NO fork twin, plus iOS-only official ui/foundation/navigation-compose whose fork
+                // twins' platform modules depend on fork umbrellas of the excluded modules.
+                val allTargets = listOf(
+                    FixtureNativeTarget.TVOS_ARM64, FixtureNativeTarget.TVOS_SIMULATOR_ARM64, FixtureNativeTarget.IOS_ARM64
+                )
+                UPSTREAM_TVOS_COORDINATES.forEach { coordinate ->
+                    val (g, m, v) = coordinate.split(":")
+                    publishUmbrellaWithPlatforms(g, m, v, allTargets)
+                }
+                val forkTvos = listOf(FixtureNativeTarget.TVOS_ARM64, FixtureNativeTarget.TVOS_SIMULATOR_ARM64)
+                listOf(
+                    "org.jetbrains.compose.ui:ui:$UP_COMPOSE_VERSION",
+                    "org.jetbrains.compose.foundation:foundation:$UP_COMPOSE_VERSION",
+                    "org.jetbrains.androidx.navigation:navigation-compose:$UP_NAV_VERSION"
+                ).forEach { coordinate ->
+                    val (g, m, v) = coordinate.split(":")
+                    publishUmbrellaWithPlatforms(g, m, v, listOf(FixtureNativeTarget.IOS_ARM64))
+                }
+                publishUmbrellaWithPlatforms(
+                    "dev.sajidali.compose.ui", "ui", UP_COMPOSE_VERSION, forkTvos,
+                    platformDependencies = listOf(
+                        "dev.sajidali.compose.runtime:runtime:$UP_COMPOSE_VERSION",
+                        "dev.sajidali.compose.runtime:runtime-saveable:$UP_COMPOSE_VERSION"
+                    )
+                )
+                publishUmbrellaWithPlatforms(
+                    "dev.sajidali.compose.foundation", "foundation", UP_COMPOSE_VERSION, forkTvos,
+                    platformDependencies = listOf(
+                        "dev.sajidali.compose.ui:ui:$UP_COMPOSE_VERSION",
+                        "dev.sajidali.androidx.window:window-core:$UP_WINDOW_VERSION"
+                    )
+                )
+                publishUmbrellaWithPlatforms(
+                    "dev.sajidali.androidx.navigation", "navigation-compose", UP_NAV_VERSION, forkTvos,
+                    platformDependencies = listOf(
+                        "dev.sajidali.androidx.navigation:navigation-runtime:$UP_NAV_VERSION",
+                        "dev.sajidali.androidx.lifecycle:lifecycle-viewmodel:$UP_LIFECYCLE_VERSION",
+                        "dev.sajidali.androidx.savedstate:savedstate-compose:$UP_SAVEDSTATE_VERSION",
+                        "dev.sajidali.compose.foundation:foundation:$UP_COMPOSE_VERSION"
+                    )
                 )
                 // Finding 2 (review of task-20-report.md): dangling official advertisement,
                 // like DANGLING_VERSION above, but deliberately NO fork twin published at all --
                 // fork discovery for this coordinate must come back genuinely empty.
                 publishUmbrellaWithDanglingPlatforms(
-                    "org.jetbrains.compose.runtime", "runtime", DANGLING_NO_FORK_VERSION,
+                    "org.jetbrains.compose.animation", "animation-core", DANGLING_NO_FORK_VERSION,
                     listOf(FixtureNativeTarget.TVOS_ARM64)
                 )
             }

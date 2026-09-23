@@ -63,12 +63,13 @@ class FixtureRepo(val rootDir: File) {
         group: String,
         artifact: String,
         version: String,
-        targets: List<FixtureNativeTarget>
+        targets: List<FixtureNativeTarget>,
+        platformDependencies: List<String> = emptyList()
     ) {
         writeModule(group, artifact, version, umbrellaVariants(group, artifact, version, targets))
         writeArtifactFile(group, artifact, version, "$artifact-$version.jar")
 
-        targets.forEach { target -> publishPlatformModule(group, artifact, version, target) }
+        targets.forEach { target -> publishPlatformModule(group, artifact, version, target, platformDependencies) }
     }
 
     /**
@@ -113,7 +114,8 @@ class FixtureRepo(val rootDir: File) {
         group: String,
         baseArtifact: String,
         version: String,
-        target: FixtureNativeTarget
+        target: FixtureNativeTarget,
+        dependencies: List<String> = emptyList()
     ) {
         val artifact = "$baseArtifact-${target.moduleSuffix}"
         val klib = "$artifact-$version.klib"
@@ -121,7 +123,7 @@ class FixtureRepo(val rootDir: File) {
         val sourcesJar = "$artifact-$version-sources.jar"
 
         val variants = buildJsonArray {
-            add(fileVariant("${target.variantPrefix}ApiElements-published", apiAttributes(target), klib))
+            add(fileVariant("${target.variantPrefix}ApiElements-published", apiAttributes(target), klib, dependencies))
             add(fileVariant("${target.variantPrefix}MetadataElements-published", metadataAttributes(target), metadataJar))
             add(fileVariant("${target.variantPrefix}SourcesElements-published", sourcesAttributes(target), sourcesJar))
         }
@@ -159,10 +161,28 @@ class FixtureRepo(val rootDir: File) {
         }
     }
 
-    private fun fileVariant(name: String, attributes: Map<String, String>, fileName: String): JsonObject =
+    /** [dependencies] are `group:module:version` coordinates (`requires` constraints). */
+    private fun fileVariant(
+        name: String,
+        attributes: Map<String, String>,
+        fileName: String,
+        dependencies: List<String> = emptyList()
+    ): JsonObject =
         buildJsonObject {
             put("name", name)
             putJsonObject("attributes") { attributes.forEach { (k, v) -> put(k, v) } }
+            if (dependencies.isNotEmpty()) {
+                put("dependencies", buildJsonArray {
+                    dependencies.forEach { coordinate ->
+                        val (g, m, v) = coordinate.split(":")
+                        add(buildJsonObject {
+                            put("group", g)
+                            put("module", m)
+                            putJsonObject("version") { put("requires", v) }
+                        })
+                    }
+                })
+            }
             put("files", fileEntry(fileName))
         }
 

@@ -39,6 +39,7 @@ internal object TvosDiagnosticsBookkeeping {
     private val emptyDiscoveries = ConcurrentHashMap<String, EmptyDiscoveryRecord>()
     private val skippedAlreadySupported = ConcurrentHashMap<String, SkippedAlreadySupportedRecord>()
     private val unmappedForkEdges = ConcurrentHashMap<String, UnmappedForkEdgeRecord>()
+    private val upstreamTvosModules = ConcurrentHashMap.newKeySet<String>()
 
     fun recordInjection(record: InjectionRecord) {
         injections.putIfAbsent(record.sourceModule, record)
@@ -58,6 +59,14 @@ internal object TvosDiagnosticsBookkeeping {
      */
     fun recordUnmappedForkEdge(record: UnmappedForkEdgeRecord) {
         unmappedForkEdges.putIfAbsent(record.forkCoordinate, record)
+    }
+
+    /**
+     * A `group:module:version` left on `org.jetbrains` because [UpstreamTvosModules] lists it.
+     * Counts as a working version of that module for [DiagnosticsSummary.filterConflictLosers].
+     */
+    fun recordUpstreamTvos(sourceModule: String) {
+        upstreamTvosModules.add(sourceModule)
     }
 
     /**
@@ -96,6 +105,7 @@ internal object TvosDiagnosticsBookkeeping {
         emptyDiscoveries.clear()
         skippedAlreadySupported.clear()
         unmappedForkEdges.clear()
+        upstreamTvosModules.clear()
     }
 
     /** Point-in-time read of the diagnostics bookkeeping accumulated so far this build. */
@@ -104,6 +114,7 @@ internal object TvosDiagnosticsBookkeeping {
             injections.values.toList(),
             emptyDiscoveries.values.toList(),
             skippedAlreadySupported.values.toList(),
-            unmappedForkEdges.values.toList()
+            unmappedForkEdges.values.toList(),
+            upstreamTvosModules.sorted()
         )
 }

@@ -55,6 +55,12 @@ internal object DiagnosticsSummary {
             logger.lifecycle(lifecycleLine(snapshot.injections.size, snapshot.emptyDiscoveries.size))
         }
 
+        // One line, verbose only and only for tvOS consumers: why some covered-group modules
+        // were left on org.jetbrains. Not a warning, nothing is wrong.
+        if (verbose && tvosTargetsDetected && snapshot.upstreamTvosModules.isNotEmpty()) {
+            logger.lifecycle(upstreamTvosLine(snapshot.upstreamTvosModules))
+        }
+
         val filtered = filterConflictLosers(snapshot)
 
         // Task 10e (fix of a 10d concern): this must fire at Gradle's `lifecycle` level, not
@@ -104,7 +110,8 @@ internal object DiagnosticsSummary {
     internal fun filterConflictLosers(snapshot: DiagnosticsSnapshot): FilteredEmptyDiscoveries {
         val workingModuleKeys = (
             snapshot.injections.asSequence().map { moduleKey(it.sourceModule) } +
-                snapshot.skippedAlreadySupported.asSequence().map { moduleKey(it.sourceModule) }
+                snapshot.skippedAlreadySupported.asSequence().map { moduleKey(it.sourceModule) } +
+                snapshot.upstreamTvosModules.asSequence().map(::moduleKey)
             ).toSet()
         val (suppressed, kept) = snapshot.emptyDiscoveries.partition { moduleKey(it.sourceModule) in workingModuleKeys }
         return FilteredEmptyDiscoveries(kept = kept, suppressed = suppressed)
@@ -157,6 +164,12 @@ internal object DiagnosticsSummary {
         val listed = unmapped.joinToString("\n", transform = ::unmappedEntry)
         return "[ComposeTvos] strictMode: the official counterpart of ${unmapped.size} transitive dependency " +
             "edge(s) of fork tvOS platform module(s) could not be confirmed:\n$listed"
+    }
+
+    internal fun upstreamTvosLine(upstreamTvosModules: List<String>): String {
+        val modules = upstreamTvosModules.map(::moduleKey).distinct().sorted()
+        return "[ComposeTvos] Not redirected, ${UpstreamTvosModules.REASON} " +
+            "(${modules.size} module(s)): ${modules.joinToString(", ")}"
     }
 
     internal fun suppressedLine(suppressed: List<EmptyDiscoveryRecord>): String =

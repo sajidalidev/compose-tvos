@@ -337,6 +337,62 @@ class DiagnosticsSummaryTest {
     }
 
     /** Captures warn/info/lifecycle calls for assertions; delegates everything else to a real (silent) Logger. */
+    // -- Upstream-tvOS exclusion -------------------------------------------------------
+
+    @Test
+    fun `upstream-tvOS modules get one verbose lifecycle line naming each module once`() {
+        val snapshot = DiagnosticsSnapshot(
+            injections = emptyList(),
+            emptyDiscoveries = emptyList(),
+            upstreamTvosModules = listOf(
+                "org.jetbrains.compose.runtime:runtime:1.12.0",
+                "org.jetbrains.compose.runtime:runtime:1.12.1",
+                "org.jetbrains.androidx.window:window-core:1.5.1"
+            )
+        )
+        val logger = RecordingLogger()
+
+        DiagnosticsSummary.report(snapshot, tvosTargetsDetected = true, strictMode = true, verbose = true, logger = logger)
+
+        assertEquals(
+            listOf(
+                "[ComposeTvos] Not redirected, JetBrains publishes tvOS artifacts for it upstream (2 module(s)): " +
+                    "org.jetbrains.androidx.window:window-core, org.jetbrains.compose.runtime:runtime"
+            ),
+            logger.lifecycleMessages
+        )
+        assertTrue(logger.warnMessages.isEmpty(), "leaving a module on org.jetbrains is not a warning")
+    }
+
+    @Test
+    fun `upstream-tvOS line is silent without verbose or without tvOS targets`() {
+        val snapshot = DiagnosticsSnapshot(
+            injections = emptyList(),
+            emptyDiscoveries = emptyList(),
+            upstreamTvosModules = listOf("org.jetbrains.compose.runtime:runtime:1.12.1")
+        )
+        val quiet = RecordingLogger()
+        DiagnosticsSummary.report(snapshot, tvosTargetsDetected = true, strictMode = false, verbose = false, logger = quiet)
+        val nonTvos = RecordingLogger()
+        DiagnosticsSummary.report(snapshot, tvosTargetsDetected = false, strictMode = false, verbose = true, logger = nonTvos)
+
+        assertTrue(quiet.lifecycleMessages.isEmpty() && nonTvos.lifecycleMessages.isEmpty())
+    }
+
+    @Test
+    fun `an upstream-tvOS winner suppresses the empty discovery of a losing version of the same module`() {
+        val snapshot = DiagnosticsSnapshot(
+            injections = emptyList(),
+            emptyDiscoveries = listOf(emptyDiscovery("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")),
+            upstreamTvosModules = listOf("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
+        )
+
+        val filtered = DiagnosticsSummary.filterConflictLosers(snapshot)
+
+        assertTrue(filtered.kept.isEmpty())
+        assertEquals(1, filtered.suppressed.size)
+    }
+
     private class RecordingLogger : Logger by Logging.getLogger(RecordingLogger::class.java) {
         val warnMessages = mutableListOf<String>()
         val infoMessages = mutableListOf<String>()

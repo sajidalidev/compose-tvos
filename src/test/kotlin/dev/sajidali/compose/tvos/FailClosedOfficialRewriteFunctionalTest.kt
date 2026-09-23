@@ -103,6 +103,41 @@ class FailClosedOfficialRewriteFunctionalTest {
         )
     }
 
+    @Test
+    fun `modules JetBrains ships for tvOS stay on org_jetbrains in a real Compose 1_12 graph`(
+        @TempDir projectDir: File
+    ) {
+        assumeMavenCentralReachable()
+        writeConsumerProject(
+            projectDir,
+            repositoryUrl = null,
+            extraDependencies = listOf(
+                "org.jetbrains.compose.runtime:runtime:1.12.1",
+                "org.jetbrains.androidx.navigation:navigation-compose:2.10.0-alpha02",
+                "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0"
+            )
+        )
+
+        val resolved = runResolve(projectDir).resolvedLines()
+        val graph = resolved.joinToString("\n")
+
+        listOf(
+            "dev.sajidali.compose.runtime", "dev.sajidali.androidx.lifecycle", "dev.sajidali.androidx.savedstate",
+            "dev.sajidali.androidx.navigation:navigation-common", "dev.sajidali.androidx.navigation:navigation-runtime"
+        ).forEach { fork ->
+            assertFalse(resolved.any { it.contains(fork) }, "no $fork node may appear; got:\n$graph")
+        }
+        listOf(
+            "org.jetbrains.compose.runtime:runtime-tvosarm64:1.12.1",
+            "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose-tvosarm64:2.11.0",
+            "org.jetbrains.androidx.navigation:navigation-runtime-tvosarm64:2.10.0-alpha02",
+            "dev.sajidali.compose.ui:ui-tvosarm64:$COMPOSE_VERSION",
+            "dev.sajidali.androidx.navigation:navigation-compose-tvosarm64:2.10.0-alpha02"
+        ).forEach { node ->
+            assertTrue(resolved.any { it.contains(node) }, "graph must contain $node; got:\n$graph")
+        }
+    }
+
     private fun assertFailClosed(result: BuildResult) {
         val resolved = result.resolvedLines()
         assertTrue(
@@ -136,7 +171,11 @@ class FailClosedOfficialRewriteFunctionalTest {
     private fun BuildResult.resolvedLines(): List<String> =
         output.lineSequence().filter { it.startsWith("RESOLVED> ") }.toList()
 
-    private fun writeConsumerProject(projectDir: File, repositoryUrl: String?) {
+    private fun writeConsumerProject(
+        projectDir: File,
+        repositoryUrl: String?,
+        extraDependencies: List<String> = emptyList()
+    ) {
         val repositoryUrlLine = repositoryUrl?.let { "repositoryUrl.set(\"$it\")" }.orEmpty()
         projectDir.resolve("settings.gradle.kts").writeText(
             """
@@ -185,6 +224,7 @@ class FailClosedOfficialRewriteFunctionalTest {
 
                 sourceSets.commonMain.dependencies {
                     implementation("org.jetbrains.compose.ui:ui:$COMPOSE_VERSION")
+                    ${extraDependencies.joinToString("\n                    ") { "implementation(\"$it\")" }}
                 }
             }
 
